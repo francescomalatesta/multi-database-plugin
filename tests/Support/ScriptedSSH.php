@@ -61,6 +61,8 @@ class ScriptedSSH extends SSHFake
 
     public string $probe = self::PROBE_PG_AND_MYSQL;
 
+    private ?string $failOn = null;
+
     public static function install(string $probe = self::PROBE_PG_AND_MYSQL): self
     {
         $fake = new self;
@@ -75,7 +77,28 @@ class ScriptedSSH extends SSHFake
         $text = (string) ($command instanceof View ? $command->render() : $command);
         $this->output = $this->answer($text);
 
-        return parent::exec($text, $log, $siteId, $stream, $streamCallback, $timeout);
+        $fail = $this->failOn !== null && str_contains($text, $this->failOn);
+        if ($fail) {
+            $this->execWillFail = true;
+        }
+
+        try {
+            return parent::exec($text, $log, $siteId, $stream, $streamCallback, $timeout);
+        } finally {
+            if ($fail) {
+                $this->execWillFail = false;
+            }
+        }
+    }
+
+    /**
+     * Fails only the commands containing $needle. SSHFake::execWillFail() takes no filter before Vito 4.3.0.
+     */
+    public function failOn(string $needle): self
+    {
+        $this->failOn = $needle;
+
+        return $this;
     }
 
     /**

@@ -146,7 +146,7 @@ test('system databases cannot be deleted', function (): void {
 
 test('an SSH failure becomes a validation error on engine, not a 500', function (): void {
     $ssh = ScriptedSSH::install();
-    $ssh->execWillFail('CREATE DATABASE');
+    $ssh->failOn('CREATE DATABASE');
 
     multiDatabaseAction('create-database', ['engine' => 'postgresql', 'name' => 'mdb_test'])
         ->assertStatus(302)

@@ -30,7 +30,7 @@ Engines are listed as, for example, `PostgreSQL 16 (detected)` or `MySQL 8.4 (Vi
 2. In the **Installed** tab, open the plugin's menu and choose **Enable**.
 3. If your Vito caches routes (`php artisan optimize`, as production installs do), run `php artisan optimize` again after you enable, disable or uninstall the plugin, or the API routes are missing (or, after uninstall, answer with an error).
 
-Requires VitoDeploy 4.3 or later. The plugin is tested against Vito `4.x` at commit `8cc1887`.
+Requires VitoDeploy 4.3.0-beta-3 or later, the release the plugin is tested against.
 
 ## Use it
 
@@ -84,7 +84,37 @@ curl -X POST https://vito.example.com/api/projects/1/servers/3/multi-database/po
 
 ## MCP
 
-When Vito's MCP server is enabled, the same operations appear as tools named `projects_servers_multi_database_*`, for example `projects_servers_multi_database_databases_create`. Each tool has a description and an input schema, so an agent knows which engine keys and permissions it can use. If another plugin also changes Vito's MCP server, this plugin leaves it in place and logs a warning; the tools are then still there, without the detailed schemas.
+When Vito's MCP server is enabled (`/api/mcp`), the same operations appear as tools, each with a description and an input schema, so an agent knows which engine keys and permissions it can use:
+
+| Tool | API key |
+|---|---|
+| `projects_servers_multi_database_engines` | read |
+| `projects_servers_multi_database_databases` | read |
+| `projects_servers_multi_database_users` | read |
+| `projects_servers_multi_database_refresh` | write |
+| `projects_servers_multi_database_databases_create` | write |
+| `projects_servers_multi_database_databases_delete` | write |
+| `projects_servers_multi_database_users_create` | write |
+| `projects_servers_multi_database_users_link` | write |
+| `projects_servers_multi_database_users_unlink` | write |
+| `projects_servers_multi_database_users_password` | write |
+| `projects_servers_multi_database_users_delete` | write |
+
+If an agent cannot find the tools:
+
+- MCP clients read the tool list when they connect. Reconnect the client (or restart the agent) after installing, enabling or updating the plugin.
+- Vito lists write tools only for API keys with write permission. With a read-only key, only the first three appear.
+- If Vito caches routes, run `php artisan optimize` after enabling or updating the plugin.
+
+To see the tools Vito offers to a key, without any client:
+
+```bash
+curl -s https://vito.example.com/api/mcp -H "Authorization: Bearer $VITO_TOKEN" \
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -o 'projects_servers_multi_database_[a-z_]*' | sort -u
+```
+
+If another plugin also changes Vito's MCP server, this plugin leaves it in place and logs a warning; the tools are then still there, without the detailed schemas.
 
 ## Security
 

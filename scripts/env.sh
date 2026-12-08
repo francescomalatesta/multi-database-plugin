@@ -2,8 +2,8 @@
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VITO_DIR="${VITO_DIR:-$ROOT/.vito}"
 VITO_REPO="${VITO_REPO:-https://github.com/vitodeploy/vito.git}"
-# Vito 4.3 commit the plugin is developed and tested against.
-VITO_REF="${VITO_REF:-8cc1887ffc91bfc1ca135c79ec3ab57f7db6e247}"
+# Vito release the plugin is tested against (4.3.0-beta-3), the oldest it supports.
+VITO_REF="${VITO_REF:-41f793316d25d9e1f3b48d541e7035b73dde3d1c}"
 PLUGIN_REL="app/Vito/Plugins/Francescomalatesta/MultiDatabasePlugin"
 PLUGIN_DIR="$VITO_DIR/$PLUGIN_REL"
 # Files that make up the plugin, copied into the Vito checkout before every run.
