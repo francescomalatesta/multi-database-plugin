@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-08
+
 ### Fixed
 
 - Server pages answered with an error on Vito 4.3 releases older than the commit the plugin was tested on: the forms used `DynamicField::tags()` and `half()`, which those releases do not have
