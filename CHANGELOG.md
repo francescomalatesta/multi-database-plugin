@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Server pages other than Features no longer connect to the server over SSH: Vito builds the plugin's forms on every server page, so each page load ran the engine detection
+
 ## [0.1.0] - 2026-12-08
 
 ### Added

@@ -59,6 +59,14 @@ class EngineRepository
     }
 
     /**
+     * Only the engines Vito manages, without SSH. Not cached.
+     */
+    public function managedOnly(Server $server, string $reason): EngineList
+    {
+        return $this->detector->managedOnly($server, $reason);
+    }
+
+    /**
      * @throws SSHError
      */
     public function find(Server $server, string $key, bool $fresh = false): ?Engine

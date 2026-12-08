@@ -15,9 +15,10 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Base of the Server Feature actions. Vito builds every action of every feature each time the Features page
- * opens, calling active() and form(): active() never uses SSH, form() probes the server at most once per page
- * (memoised below) and never throws.
+ * Base of the Server Feature actions. Vito builds every action of every feature, calling active() and form(),
+ * whenever it serialises a server: on the Features page, but also on every other server page (the server is a
+ * shared Inertia prop), in server lists and in broadcasts. So active() never uses SSH, and form() probes the
+ * server only on the Features page with a cold cache, at most once per page (memoised below). Neither throws.
  */
 abstract class BaseAction extends Action
 {
@@ -37,7 +38,13 @@ abstract class BaseAction extends Action
      */
     public function active(): bool
     {
-        $list = $this->repository()->cached($this->server);
+        try {
+            $list = $this->repository()->cached($this->server);
+        } catch (Throwable $e) {
+            report($e);
+
+            return true;
+        }
 
         return $list === null || $list->usable() !== [];
     }
@@ -91,7 +98,8 @@ abstract class BaseAction extends Action
     }
 
     /**
-     * The engines, from the cache or from one probe per page load. Never throws.
+     * The engines: from the cache; on the Features page, from one probe per page load; elsewhere, only the
+     * engines Vito manages, without SSH. Never throws.
      */
     protected function engineList(): EngineList
     {
@@ -101,10 +109,27 @@ abstract class BaseAction extends Action
             return $memo['list'];
         }
 
-        $list = $this->repository()->allOrManaged($this->server, self::FORM_PROBE_TIMEOUT);
+        $repository = $this->repository();
+        $list = $repository->cached($this->server);
+        if ($list !== null) {
+            return $list;
+        }
+
+        if (! self::onFeaturesPage()) {
+            return $repository->managedOnly($this->server, 'Engines are detected when the Features page opens.');
+        }
+
+        $list = $repository->allOrManaged($this->server, self::FORM_PROBE_TIMEOUT);
         self::$memo[$id] = ['at' => microtime(true), 'list' => $list];
 
         return $list;
+    }
+
+    private static function onFeaturesPage(): bool
+    {
+        $request = app()->bound('request') ? app('request') : null;
+
+        return $request instanceof Request && $request->routeIs('server-features');
     }
 
     public static function forgetMemo(?Server $server = null): void
