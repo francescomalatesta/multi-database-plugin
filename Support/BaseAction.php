@@ -78,13 +78,25 @@ abstract class BaseAction extends Action
         } catch (Throwable $e) {
             report($e);
 
-            return DynamicForm::make([
-                DynamicField::make('form_error')->alert()->options(['type' => 'warning'])
-                    ->label('Could not prepare this form')
-                    ->description($e->getMessage()),
-                ...$this->fields(new EngineList([], [], probed: false)),
-            ]);
+            $error = DynamicField::make('form_error')->alert()->options(['type' => 'warning'])
+                ->label('Could not prepare this form')
+                ->description($e->getMessage());
+
+            try {
+                return DynamicForm::make([$error, ...$this->fields(new EngineList([], [], probed: false))]);
+            } catch (Throwable) {
+                return DynamicForm::make([$error]);
+            }
         }
+    }
+
+    /**
+     * Half width where this Vito supports it (DynamicField::half() is newer than Vito 4.0).
+     */
+    protected static function half(DynamicField $field): DynamicField
+    {
+        // @phpstan-ignore function.alreadyNarrowedType (true on the Vito the checks run on, not on older 4.x)
+        return method_exists($field, 'half') ? $field->half() : $field;
     }
 
     /**

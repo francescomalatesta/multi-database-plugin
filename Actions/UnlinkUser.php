@@ -24,7 +24,7 @@ class UnlinkUser extends LinkUser
             ...$this->engineFields($engines),
             $this->usernameField($engines),
             $this->hostField($engines),
-            DynamicField::make('databases')->tags()->label('Databases')
+            DynamicField::make('databases')->text()->label('Databases')
                 ->description($this->databasesHint($engines, 'Comma-separated database names. Leave empty to unlink from every database.')),
         ]);
     }

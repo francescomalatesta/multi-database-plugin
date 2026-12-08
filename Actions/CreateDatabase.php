@@ -31,10 +31,10 @@ class CreateDatabase extends BaseAction
             ...$this->engineFields($engines),
             DynamicField::make('name')->text()->label('Name')
                 ->description('Letters, numbers and underscores.'),
-            DynamicField::make('charset')->text()->label('Charset')->half()
+            self::half(DynamicField::make('charset')->text()->label('Charset'))
                 ->placeholder('Engine default')
                 ->description($defaults !== '' ? 'Leave empty for the engine default ('.$defaults.').' : null),
-            DynamicField::make('collation')->text()->label('Collation')->half()
+            self::half(DynamicField::make('collation')->text()->label('Collation'))
                 ->placeholder('Engine default'),
             DynamicField::make('user')->text()->label('User (optional)')
                 ->description('Created if it does not exist, then linked to the new database.'),
