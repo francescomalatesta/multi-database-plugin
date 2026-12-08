@@ -1,0 +1,259 @@
+openapi: 3.0.3
+info:
+  title: Multi Database plugin API
+  version: 0.1.0
+  description: >-
+    Databases and users on the database engines of a server that are NOT Vito's default engine
+    (for example PostgreSQL installed next to a Vito-managed MySQL). Vito's default engine is managed
+    with the core projects_servers_databases_* and projects_servers_database_users_* tools.
+
+components:
+  parameters:
+    project: &project
+      name: project
+      in: path
+      required: true
+      schema: { type: integer }
+      description: Project ID (from the projects tool)
+    server: &server
+      name: server
+      in: path
+      required: true
+      schema: { type: integer }
+      description: Server ID (from the projects_servers tool)
+    engine: &engine
+      name: engine
+      in: path
+      required: true
+      schema: { type: string, enum: [postgresql, mysql, mariadb] }
+      description: >-
+        Engine key from projects_servers_multi_database_engines. Only engines with manageable=true and
+        running=true are accepted; Vito's default engine answers HTTP 422.
+    database: &database
+      name: database
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_]+$', maxLength: 63 }
+      description: Database name
+    username: &username
+      name: username
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_]+$', maxLength: 32 }
+      description: Database user name
+
+paths:
+  /api/projects/{project}/servers/{server}/multi-database/engines:
+    get:
+      summary: List the database engines of a server
+      description: >-
+        Lists every database engine on the server: the ones Vito manages and the ones installed outside Vito,
+        found over SSH. Each engine has key, family, version, source (managed|detected), is_vito_default,
+        manageable, running and label. Call this first: the other multi_database tools take the engine key.
+        Engines with is_vito_default=true are managed by the core projects_servers_databases_* tools instead.
+        Results are cached for 60 seconds; pass fresh=true to probe the server again.
+      parameters:
+        - *project
+        - *server
+        - name: fresh
+          in: query
+          required: false
+          schema: { type: boolean }
+          description: Probe the server over SSH instead of reading the 60-second cache
+
+  /api/projects/{project}/servers/{server}/multi-database/refresh:
+    post:
+      summary: Re-detect engines and reload databases and users
+      description: >-
+        Clears the plugin's cache for the server, probes the engines over SSH and reloads the databases and
+        users of every manageable running engine. Returns a summary and the engines with their databases and users.
+      parameters:
+        - *project
+        - *server
+
+  /api/projects/{project}/servers/{server}/multi-database/{engine}/databases:
+    get:
+      summary: List the databases of a secondary engine
+      description: >-
+        Lists the databases (name, charset, collation) of a secondary engine, without system databases.
+        Cached for 60 seconds; pass fresh=true to read them over SSH.
+      parameters:
+        - *project
+        - *server
+        - *engine
+        - name: fresh
+          in: query
+          required: false
+          schema: { type: boolean }
+          description: Read over SSH instead of the 60-second cache
+    post:
+      summary: Create a database on a secondary engine
+      description: >-
+        Creates a database on a database engine that is NOT Vito's default engine for this server
+        (e.g. PostgreSQL detected next to a Vito-managed MySQL). Call projects_servers_multi_database_engines
+        first to get valid engine keys. Optionally creates a user (when it does not exist yet) and grants it
+        the given permission on the new database.
+      parameters:
+        - *project
+        - *server
+        - *engine
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, pattern: '^[A-Za-z0-9_]+$', maxLength: 63, description: Database name }
+                charset: { type: string, description: 'Defaults per engine: UTF8 (PostgreSQL), utf8mb4 (MySQL/MariaDB)' }
+                collation: { type: string, description: 'Defaults per engine: default (PostgreSQL), utf8mb4_0900_ai_ci (MySQL), utf8mb4_unicode_ci (MariaDB)' }
+                user: { type: string, pattern: '^[A-Za-z0-9_]+$', maxLength: 32, description: Optional user to create (if missing) and link to the database }
+                password: { type: string, minLength: 8, maxLength: 128, description: Password of the new user; required with user unless the user already exists }
+                host: { type: string, description: 'MySQL/MariaDB host of the user (default localhost, % for any host); ignored by PostgreSQL' }
+                permission: { type: string, enum: [read, write, admin], default: admin, description: Permission of the user on the new database }
+
+  /api/projects/{project}/servers/{server}/multi-database/{engine}/databases/{database}:
+    delete:
+      summary: Delete a database from a secondary engine
+      description: >-
+        Deletes a database and all its data from a secondary engine. Cannot be undone. System databases are refused.
+        On PostgreSQL, force=true terminates active connections first; without it the deletion fails while
+        clients are connected.
+      parameters:
+        - *project
+        - *server
+        - *engine
+        - *database
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                force: { type: boolean, default: false, description: PostgreSQL only - terminate active connections before dropping }
+
+  /api/projects/{project}/servers/{server}/multi-database/{engine}/users:
+    get:
+      summary: List the users of a secondary engine
+      description: >-
+        Lists the users (username, host, databases) of a secondary engine, without system users. On PostgreSQL,
+        databases are the ones the user owns or was granted privileges on. Cached for 60 seconds; pass fresh=true
+        to read them over SSH.
+      parameters:
+        - *project
+        - *server
+        - *engine
+        - name: fresh
+          in: query
+          required: false
+          schema: { type: boolean }
+          description: Read over SSH instead of the 60-second cache
+    post:
+      summary: Create a user on a secondary engine
+      description: Creates a database user (a login role on PostgreSQL) on a secondary engine. Link it to databases with projects_servers_multi_database_users_link.
+      parameters:
+        - *project
+        - *server
+        - *engine
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, pattern: '^[A-Za-z0-9_]+$', maxLength: 32 }
+                password: { type: string, minLength: 8, maxLength: 128 }
+                host: { type: string, description: 'MySQL/MariaDB host of the user (default localhost, % for any host); ignored by PostgreSQL' }
+
+  /api/projects/{project}/servers/{server}/multi-database/{engine}/users/{username}/link:
+    post:
+      summary: Grant a user a permission on databases
+      description: >-
+        Links a user to one or more databases of a secondary engine with read, write or admin permission.
+        Linking again replaces the previous permission on those databases (e.g. admin to read).
+      parameters:
+        - *project
+        - *server
+        - *engine
+        - *username
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [databases, permission]
+              properties:
+                databases:
+                  type: array
+                  minItems: 1
+                  items: { type: string, pattern: '^[A-Za-z0-9_]+$' }
+                  description: Database names
+                permission: { type: string, enum: [read, write, admin], description: 'read: SELECT only; write: read and change data; admin: all privileges' }
+                host: { type: string, description: 'MySQL/MariaDB host of the user (default localhost); ignored by PostgreSQL' }
+
+  /api/projects/{project}/servers/{server}/multi-database/{engine}/users/{username}/unlink:
+    post:
+      summary: Revoke a user's privileges on databases
+      description: Unlinks a user from the given databases of a secondary engine, or from every database when databases is empty or missing.
+      parameters:
+        - *project
+        - *server
+        - *engine
+        - *username
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                databases:
+                  type: array
+                  items: { type: string, pattern: '^[A-Za-z0-9_]+$' }
+                  description: Database names; empty or missing for every database
+                host: { type: string, description: 'MySQL/MariaDB host of the user (default localhost); ignored by PostgreSQL' }
+
+  /api/projects/{project}/servers/{server}/multi-database/{engine}/users/{username}/password:
+    post:
+      summary: Change a user's password
+      description: Sets a new password for a user of a secondary engine.
+      parameters:
+        - *project
+        - *server
+        - *engine
+        - *username
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, minLength: 8, maxLength: 128 }
+                host: { type: string, description: 'MySQL/MariaDB host of the user (default localhost); ignored by PostgreSQL' }
+
+  /api/projects/{project}/servers/{server}/multi-database/{engine}/users/{username}:
+    delete:
+      summary: Delete a user from a secondary engine
+      description: >-
+        Deletes a user from a secondary engine. Cannot be undone. On PostgreSQL the objects it owns are
+        reassigned to postgres and its privileges dropped first. System users are refused.
+      parameters:
+        - *project
+        - *server
+        - *engine
+        - *username
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                host: { type: string, description: 'MySQL/MariaDB host of the user (default localhost); ignored by PostgreSQL' }
